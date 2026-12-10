@@ -43,5 +43,17 @@ services:
       postgres:
         condition: service_healthy
 
+  loan-service:
+    build: ./loan-service
+    environment:
+      DATABASE_URL: postgresql://library:library@postgres:5432/loan_db
+      MEMBER_SERVICE_URL: http://member-service:8000
+      INVENTORY_SERVICE_URL: http://inventory-service:8000
+    ports:
+      - "8004:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pgdata:
