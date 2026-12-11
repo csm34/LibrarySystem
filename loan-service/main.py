@@ -1,8 +1,10 @@
+import json
 import os
 from datetime import date, timedelta
 from typing import Optional
 
 import httpx
+import pika
 from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, Column, Integer, String, Date
@@ -13,6 +15,8 @@ DATABASE_URL = os.getenv(
 )
 MEMBER_SERVICE_URL = os.getenv("MEMBER_SERVICE_URL", "http://localhost:8002")
 INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "http://localhost:8003")
+RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
+EXCHANGE = "library.events"
 
 FINE_PER_DAY = 5  # gecikme cezasi: gunluk 5 TL
 
@@ -36,6 +40,30 @@ class Loan(Base):
 
 
 Base.metadata.create_all(bind=engine)
+
+
+def publish_event(routing_key: str, event: dict) -> None:
+    """RabbitMQ'ya olay yollar. Basarisiz olursa sadece loga yazar, istegi bozmaz."""
+    try:
+        params = pika.URLParameters(RABBITMQ_URL)
+        params.socket_timeout = 3
+        params.connection_attempts = 1
+        connection = pika.BlockingConnection(params)
+        channel = connection.channel()
+        channel.exchange_declare(exchange=EXCHANGE, exchange_type="topic", durable=True)
+        channel.basic_publish(
+            exchange=EXCHANGE,
+            routing_key=routing_key,
+            body=json.dumps(event),
+            properties=pika.BasicProperties(
+                delivery_mode=2,  # kalici mesaj: RabbitMQ yeniden baslasa da kaybolmaz
+                content_type="application/json",
+            ),
+        )
+        connection.close()
+        print(f"Olay yayinlandi: {routing_key}", flush=True)
+    except Exception as exc:
+        print(f"UYARI: olay yayinlanamadi ({routing_key}): {exc}", flush=True)
 
 
 class LoanCreate(BaseModel):
@@ -119,6 +147,18 @@ def create_loan(data: LoanCreate, db: Session = Depends(get_db)):
         except httpx.RequestError:
             pass
         raise HTTPException(status_code=500, detail="Odunc kaydi olusturulamadi")
+
+    # 4) Olayi yayinla (asenkron): Notification Service bunu kendi zamaninda isler
+    publish_event(
+        "book.borrowed",
+        {
+            "event_type": "BookBorrowed",
+            "loan_id": loan.id,
+            "member_id": loan.member_id,
+            "book_id": loan.book_id,
+            "due_date": loan.due_date.isoformat(),
+        },
+    )
     return loan
 
 
@@ -150,6 +190,17 @@ def return_loan(loan_id: int, db: Session = Depends(get_db)):
     loan.status = "RETURNED"
     db.commit()
     db.refresh(loan)
+
+    publish_event(
+        "book.returned",
+        {
+            "event_type": "BookReturned",
+            "loan_id": loan.id,
+            "member_id": loan.member_id,
+            "book_id": loan.book_id,
+            "fine_amount": loan.fine_amount,
+        },
+    )
     return loan
 
 

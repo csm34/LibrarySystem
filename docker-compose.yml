@@ -60,10 +60,13 @@ services:
       DATABASE_URL: postgresql://library:library@postgres:5432/loan_db
       MEMBER_SERVICE_URL: http://member-service:8000
       INVENTORY_SERVICE_URL: http://inventory-service:8000
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
     ports:
       - "8004:8000"
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   notification-service:
