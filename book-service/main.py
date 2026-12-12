@@ -1,4 +1,5 @@
 import os
+import socket
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel
@@ -49,7 +50,11 @@ def get_db():
 
 
 app = FastAPI(title="Book Service")
-
+@app.middleware("http")
+async def add_instance_header(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Served-By"] = socket.gethostname()
+    return response
 
 @app.get("/health")
 def health():

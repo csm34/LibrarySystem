@@ -27,8 +27,6 @@ services:
     build: ./book-service
     environment:
       DATABASE_URL: postgresql://library:library@postgres:5432/book_db
-    ports:
-      - "8001:8000"
     depends_on:
       postgres:
         condition: service_healthy
