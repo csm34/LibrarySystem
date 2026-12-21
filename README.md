@@ -1,6 +1,6 @@
-# Kütüphane Yönetim Sistemi (Mikroservis Mimarisi)
+# Kütüphane Yönetim Sistemi (Mikro servis Mimarisi)
 
-BLM5126 İleri Yazılım Mimarisi dönem projesi. Kitap, üye, stok, ödünç/iade ve bildirim işlemlerini
+BLM5126 İleri Yazılım Mimarisi final projesi. Kitap, üye, stok, ödünç/iade ve bildirim işlemlerini
 yöneten, birbirinden bağımsız çalışan beş mikroservisten oluşan bir kütüphane sistemidir.
 
 ## Mimari Özeti
@@ -34,7 +34,7 @@ Service     Service     Service     Service       Service
 
 ## Temel Tasarım Kararları
 
-- **Database per Service:** Her servisin kendi veritabanı vardır, servisler birbirinin veritabanına erişmez.
+- **Database per Service:** Her servisin kendi veri tabanı vardır, servisler birbirinin veri tabanına erişmez.
   Geliştirme kolaylığı için tek bir PostgreSQL konteyneri içinde beş ayrı veritabanı olarak kurulmuştur.
 - **Senkron iletişim (REST):** Cevabı hemen bilinmesi gereken işlemler için. Loan, ödünç verirken Member
   Service'e "üye var mı?", Inventory Service'e "bir kopya ayır" diye sorar.
