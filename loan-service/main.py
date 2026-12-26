@@ -164,7 +164,8 @@ def create_loan(data: LoanCreate, db: Session = Depends(get_db)):
 
 @app.post("/loans/{loan_id}/return", response_model=LoanOut)
 def return_loan(loan_id: int, db: Session = Depends(get_db)):
-    loan = db.get(Loan, loan_id)
+    # Satiri kilitle: ayni kaydin es zamanli iki iadesinden yalnizca biri islensin
+    loan = db.get(Loan, loan_id, with_for_update=True)
     if loan is None:
         raise HTTPException(status_code=404, detail="Odunc kaydi bulunamadi")
     if loan.status == "RETURNED":

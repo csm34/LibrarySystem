@@ -3,7 +3,7 @@ import socket
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel
-from sqlalchemy import create_engine, Column, Integer, String
+from sqlalchemy import create_engine, text, Column, Integer, String
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 DATABASE_URL = os.getenv(
@@ -24,7 +24,10 @@ class Book(Base):
     isbn = Column(String, unique=True, nullable=True)
 
 
-Base.metadata.create_all(bind=engine)
+# Birden fazla kopya ayni anda acilirsa tabloyu yalnizca biri olustursun, digerleri beklesin.
+with engine.begin() as conn:
+    conn.execute(text("SELECT pg_advisory_xact_lock(1)"))
+    Base.metadata.create_all(bind=conn)
 
 
 class BookCreate(BaseModel):
