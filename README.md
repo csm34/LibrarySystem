@@ -75,12 +75,13 @@ Veritabanları yalnızca ilk kurulumda oluşturulur (`db/init.sql`), şemayı s�
 
 ## Hızlı Deneme
 
-1. Arayüzde **Kitaplar** sekmesinden kitap, **Üyeler** sekmesinden üye ekleyin.
-2. **Stok** sekmesinde kitaba kopya sayısı tanımlayın.
-3. **Ödünç / İade** sekmesinden ödünç verin, stokun düştüğünü görün, iade edin.
-4. **Bildirimler** sekmesinde RabbitMQ üzerinden gelen bildirimleri görün.
+1. Arayüzde **Üyeler** sekmesinden üye, **Kitaplar** sekmesinden kopya sayısıyla birlikte kitap ekleyin.
+2. **Ödünç / İade** sekmesinden ödünç verin, raftaki müsait kopya sayısının düştüğünü görün, iade edin.
+3. **Bildirimler** sekmesinde RabbitMQ üzerinden gelen bildirimleri görün.
+4. Bir servisi durdurun (`docker compose stop notification-service`) ve arayüzde **Yenile**'ye basın.
+   Servis, sol panelde ve **Panel** sekmesindeki sistem haritasında kırmızı görünür.
 
-Gecikme cezasını denemek için ödünç verirken süreyi negatif girin (örneğin -3), sonra iade edin
+Gecikme cezasını denemek için ödünç verirken "3 gün gecikmiş ödünç ver" kutusunu işaretleyin, sonra iade edin
 (3 gün x 5 TL = 15 TL).
 
 ## Yapılan Testler
@@ -102,15 +103,30 @@ Gecikme cezasını denemek için ödünç verirken süreyi negatif girin (örne�
 
 Tüm servisler tek bir makinede çalıştığı için artış kopya sayısıyla doğrusal değildir.
 
-Yük testini çalıştırmak için (sistem ayaktayken):
+- **Eşzamanlılık testi (k6, `loadtest/reserve.js`):** 2 kopyası olan bir kitaba aynı anda 20 "kopya ayır" isteği
+  gönderilir. Tam 2 istek başarılı olur (200), 18 istek reddedilir (409), stok negatife düşmez.
+
+Testleri çalıştırmak için (sistem ayaktayken, Linux / macOS):
 
 ```bash
-docker run --rm -i --network library_default grafana/k6 run - < loadtest/books.js
+docker run --rm -i --network librarysystem_default grafana/k6 run - < loadtest/books.js
+docker run --rm -i --network librarysystem_default grafana/k6 run - < loadtest/reserve.js
 ```
+
+Windows PowerShell:
+
+```powershell
+Get-Content loadtest/books.js -Raw | docker run --rm -i --network librarysystem_default grafana/k6 run -
+Get-Content loadtest/reserve.js -Raw | docker run --rm -i --network librarysystem_default grafana/k6 run -
+```
+
+Ağ adı, projenin bulunduğu klasörün adından gelir (`LibrarySystem` -> `librarysystem_default`). Klasörün adı
+farklıysa doğru adı `docker network ls` ile görebilirsiniz.
 
 ## Bilinen Sınırlar ve İyileştirme Önerileri
 
 - Kimlik doğrulama ve yetkilendirme yoktur.
+- PostgreSQL ve RabbitMQ parolaları `docker-compose.yml` içinde açık yazılıdır, yalnızca yerel kullanım içindir.
 - Olay yayınlama, veritabanı yazımıyla aynı işlemde değildir. RabbitMQ erişilemezse olay kaybolabilir
   (Outbox deseniyle çözülebilir).
 - Servisler arası çağrılarda yeniden deneme (retry) ve devre kesici (circuit breaker) yoktur.
@@ -121,7 +137,7 @@ docker run --rm -i --network library_default grafana/k6 run - < loadtest/books.j
 ## Klasör Yapısı
 
 ```
-library/
+LibrarySystem/
 ├── docker-compose.yml
 ├── db/init.sql
 ├── book-service/
@@ -131,7 +147,7 @@ library/
 ├── notification-service/
 ├── api-gateway/nginx.conf
 ├── frontend/
-└── loadtest/books.js
+└── loadtest/ (books.js, reserve.js)
 ```
 
 ## Teknolojiler
